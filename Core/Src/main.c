@@ -96,11 +96,9 @@ int main(void)
   MX_TIM7_Init();
   MX_TIM10_Init();
   /* USER CODE BEGIN 2 */
-  // 1. Odmah postavi PWM vrijednost za ZATVORENA vrata (tvoja vrijednost je 2280)
     __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, 2280);
-    vrata_otvorena = 0; // Zapamti da su zatvorena u startu
+    vrata_otvorena = 0; 
 
-    // 2. Tek sada pokreni PWM signal na Timeru 3
     HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1);
     __HAL_TIM_CLEAR_FLAG(&htim10, TIM_FLAG_UPDATE);
   /* USER CODE END 2 */
@@ -166,35 +164,31 @@ void SystemClock_Config(void)
 /* USER CODE BEGIN 4 */
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 {
-    // A) IR SENZOR (PC0)
+    //IR SENZOR (PC0)
     if(GPIO_Pin == GPIO_PIN_0)
     {
-        // Å tit od Å¡uma motora (1 sekunda)
         if(HAL_GetTick() - vrijeme_zatvaranja > 2000 && (vrata_otvorena == 0))
         {
             __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, 946); // Otvori vrata
             vrata_otvorena = 1;
 
             sekunde_brojac = 0;
-            HAL_TIM_Base_Start_IT(&htim6); // Pokreni 10s auto-zatvaranje
-
-            // POKRENI BLINKANJE LEDICE (Vrata se otvaraju)
+            HAL_TIM_Base_Start_IT(&htim6); 
             blink_brojac = 0;
             __HAL_TIM_CLEAR_FLAG(&htim10, TIM_FLAG_UPDATE);
             HAL_TIM_Base_Start_IT(&htim10);
         }
     }
 
-    // B) TIPKALO (PC1)
+    //TIPKALO (PC1)
     else if(GPIO_Pin == GPIO_PIN_1)
     {
-        HAL_NVIC_DisableIRQ(EXTI1_IRQn); // Ugasi prekid radi debouncinga
-        HAL_TIM_Base_Start_IT(&htim7);   // Pokreni debouncing tajmer
+        HAL_NVIC_DisableIRQ(EXTI1_IRQn);
+        HAL_TIM_Base_Start_IT(&htim7);
     }
 }
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 {
-    // --- DEBOUNCING TIPKALA (TIM7 - 20 ms) ---
     if(htim->Instance == TIM7)
     {
         HAL_TIM_Base_Stop_IT(&htim7);
@@ -203,21 +197,20 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
         {
             if(vrata_otvorena == 0)
             {
-                __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, 946); // Otvori ruÄ?no
+                __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, 946); 
                 vrata_otvorena = 1;
                 sekunde_brojac = 0;
                 HAL_TIM_Base_Start_IT(&htim6);
             }
             else
             {
-                __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, 2280); // Zatvori ruÄ?no
+                __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, 2280);
                 vrata_otvorena = 0;
                 vrijeme_zatvaranja = HAL_GetTick();
                 HAL_TIM_Base_Stop_IT(&htim6);
                 sekunde_brojac = 0;
             }
 
-            // POKRENI BLINKANJE LEDICE (Tipkalo je pokrenulo motor)
             blink_brojac = 0;
             __HAL_TIM_CLEAR_FLAG(&htim10, TIM_FLAG_UPDATE);
             HAL_TIM_Base_Start_IT(&htim10);
@@ -226,39 +219,34 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
         HAL_NVIC_EnableIRQ(EXTI1_IRQn);
     }
 
-    // --- AUTOMATSKO ZATVARANJE (TIM6 - kuca svake 1 sekunde) ---
     if(htim->Instance == TIM6)
     {
         sekunde_brojac++;
 
-        if(sekunde_brojac >= 10) // Ako je proÅ¡lo 10 sekundi
+        if(sekunde_brojac >= 10) 
         {
-            __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, 2280); // Zatvori automatski
+            __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, 2280);
             vrata_otvorena = 0;
             vrijeme_zatvaranja = HAL_GetTick();
 
             HAL_TIM_Base_Stop_IT(&htim6);
             sekunde_brojac = 0;
-
-            // POKRENI BLINKANJE LEDICE (Automatsko zatvaranje je pokrenulo motor)
+         
             blink_brojac = 0;
             __HAL_TIM_CLEAR_FLAG(&htim10, TIM_FLAG_UPDATE);
             HAL_TIM_Base_Start_IT(&htim10);
         }
     }
 
-    // --- BLINKANJE LEDICE (TIM10 - kuca svake 0.25 sekundi) ---
     if(htim->Instance == TIM10)
     {
-        HAL_GPIO_TogglePin(GPIOA, GPIO_PIN_5); // Promijeni stanje LEDice (Upali/Ugasi)
-        blink_brojac++;                        // PoveÄ‡aj brojaÄ? promjena
-
-        // 5 promjena po 0.25 sekundi = toÄ?no 1.5 sekundu rada (dok motor putuje)
+        HAL_GPIO_TogglePin(GPIOA, GPIO_PIN_5);
+        blink_brojac++;                       
         if(blink_brojac >= 5)
         {
-            HAL_TIM_Base_Stop_IT(&htim10);                       // Zaustavi ovaj tajmer
-            HAL_GPIO_WritePin(GPIOA, GPIO_PIN_5, GPIO_PIN_RESET); // Sigurno ugasi LEDicu na kraju
-            blink_brojac = 0;                                    // Resetiraj brojaÄ? za iduÄ‡i put
+            HAL_TIM_Base_Stop_IT(&htim10);                      
+            HAL_GPIO_WritePin(GPIOA, GPIO_PIN_5, GPIO_PIN_RESET); 
+            blink_brojac = 0;                                   
         }
     }
 }
